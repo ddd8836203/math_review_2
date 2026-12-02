@@ -14,6 +14,20 @@
   const KEY_USER_CONFIRMED = 'g2_math_user_confirmed';
   const KEY_BOPOMOFO = 'g2_math_bopomofo_on';
   const KEY_FONT_IDX = 'g2_math_font_idx';
+  const KEY_HERO_TRACKS = 'g2_math_hero_tracks';
+  const KEY_HERO_BANDS = 'g2_math_hero_bands';
+
+  const HERO_TRACK_DEFS = [
+    { id: 'textbook', label: '📖 課本圖解' },
+    { id: 'trap', label: '🎯 段考陷阱' },
+    { id: 'morning', label: '🧠 早餐數感' },
+    { id: 'exam', label: '🏆 名校真題' }
+  ];
+  const HERO_BAND_DEFS = [
+    { id: 'basic', label: '🟢 基礎 (L1~L2)' },
+    { id: 'standard', label: '🟡 進階陷阱 (L3~L4)' },
+    { id: 'challenge', label: '🔴 數感挑戰 (L5)' }
+  ];
 
   const syncMod = root.G2AccountSync;
   const rubyMod = root.G2RubyEngine;
@@ -27,6 +41,8 @@
     bopomofoOn: true,
     fontIdx: 1,
     needsUserPrompt: false,
+    selectedTracks: ['textbook', 'trap', 'morning', 'exam'],
+    selectedBands: ['basic', 'standard', 'challenge'],
     printState: {
       unitId: 'U6',
       schoolId: 'ALL',
@@ -318,6 +334,30 @@
     });
   }
 
+  function getTrackForQuestion(q) {
+    if (!q) return 'textbook';
+    return q.sourceType === 'exam' ? 'exam' : (q.track || 'textbook');
+  }
+
+  function getBandForQuestion(q) {
+    const lv = Number((q && q.level) || 1);
+    if (lv <= 2) return 'basic';
+    if (lv <= 4) return 'standard';
+    return 'challenge';
+  }
+
+  function matchesHeroFilters(q) {
+    return appState.selectedTracks.includes(getTrackForQuestion(q)) &&
+      appState.selectedBands.includes(getBandForQuestion(q));
+  }
+
+  function saveHeroFilters() {
+    try {
+      localStorage.setItem(KEY_HERO_TRACKS, JSON.stringify(appState.selectedTracks));
+      localStorage.setItem(KEY_HERO_BANDS, JSON.stringify(appState.selectedBands));
+    } catch (e) {}
+  }
+
   /* --------------------------------------------------------------------------
      首頁儀表板 (Home)
      -------------------------------------------------------------------------- */
@@ -328,12 +368,17 @@
     const bank = typeof MATH_BANK !== 'undefined' ? MATH_BANK : [];
     const units = typeof MATH_UNITS !== 'undefined' ? MATH_UNITS : [];
     const upcoming = typeof UPCOMING_UNITS !== 'undefined' ? UPCOMING_UNITS : [];
-    const errCnt = (appState.userData.errorBook || []).length;
-    const masteredCnt = (appState.userData.masteredIds || []).length;
+    const filteredBank = bank.filter(matchesHeroFilters);
+    const filteredIdSet = new Set(filteredBank.map((q) => q.id));
+    const masteredInFilter = (appState.userData.masteredIds || []).filter((id) => filteredIdSet.has(id)).length;
+    const errInFilter = (appState.userData.errorBook || []).filter((id) => filteredIdSet.has(id)).length;
+    const globalPct = filteredBank.length > 0 ? Math.min(100, Math.round((masteredInFilter / filteredBank.length) * 100)) : 0;
 
     const unitCardsHtml = units.map((u) => {
-      const uItems = bank.filter((q) => q.unitId === u.id || q.targetUnitId === u.id || (Array.isArray(q.unitRefs) && q.unitRefs.includes(u.id)));
-      const doneCnt = ((appState.userData.unitProgress || {})[u.id] || {}).doneIds ? appState.userData.unitProgress[u.id].doneIds.length : 0;
+      const uItems = filteredBank.filter((q) => q.unitId === u.id || q.targetUnitId === u.id || (Array.isArray(q.unitRefs) && q.unitRefs.includes(u.id)));
+      const uIdSet = new Set(uItems.map((q) => q.id));
+      const rawDone = ((appState.userData.unitProgress || {})[u.id] || {}).doneIds || [];
+      const doneCnt = rawDone.filter((id) => uIdSet.has(id)).length;
       const pct = uItems.length > 0 ? Math.min(100, Math.round((doneCnt / uItems.length) * 100)) : 0;
       const errInUnit = uItems.filter((q) => (appState.userData.errorBook || []).includes(q.id)).length;
       return (
@@ -346,13 +391,13 @@
         `<div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>` +
         `<div style="font-size:12px;color:#475569;font-weight:700;">已練 ${doneCnt} / ${uItems.length} 題（${pct}%）</div>` +
         `<div class="unit-actions">` +
-        `<button type="button" class="btn primary sm" data-go-unit="${esc(u.id)}">🚀 開始 8 題衝刺</button>` +
+        `<button type="button" class="btn primary sm" data-go-unit="${esc(u.id)}" ${uItems.length === 0 ? 'disabled' : ''}>${uItems.length === 0 ? '目前篩選 0 題' : '🚀 開始 8 題衝刺'}</button>` +
         (errInUnit > 0 ? `<button type="button" class="btn amber sm" data-go-unit-err="${esc(u.id)}">🔥 消滅錯題 (${errInUnit})</button>` : '') +
         `</div></article>`
       );
     }).join('');
 
-    const examItems = bank.filter((q) => q.sourceType === 'exam');
+    const examItems = filteredBank.filter((q) => q.sourceType === 'exam');
     const examCardHtml =
       `<article class="unit-card exam-gold">` +
       `<div class="unit-top">` +
@@ -361,27 +406,41 @@
       `</div>` +
       `<p>${annotate('精選全臺 15 所國小翰林二上期末原卷，含鐘面畫針、方格拼圖與雙做法應用題！')}</p>` +
       `<div class="unit-actions">` +
-      `<button type="button" class="btn amber sm" id="home-go-exam-btn">🏫 挑學校整卷模擬</button>` +
+      `<button type="button" class="btn amber sm" id="home-go-exam-btn" ${examItems.length === 0 ? 'disabled' : ''}>${examItems.length === 0 ? '請勾選名校真題' : '🏫 挑學校整卷模擬'}</button>` +
       `<button type="button" class="btn sm" id="home-go-raw-print">🖨️ 印原版學校考卷</button>` +
       `</div></article>`;
+
+    const trackPillsHtml = HERO_TRACK_DEFS.map((t) => {
+      const isOn = appState.selectedTracks.includes(t.id);
+      return `<button type="button" class="filter-pill ${isOn ? 'on' : ''}" data-hero-track="${esc(t.id)}" aria-pressed="${isOn}"><span class="dot"></span>${esc(t.label)}</button>`;
+    }).join('');
+
+    const bandPillsHtml = HERO_BAND_DEFS.map((b) => {
+      const isOn = appState.selectedBands.includes(b.id);
+      return `<button type="button" class="filter-pill band-${esc(b.id)} ${isOn ? 'on' : ''}" data-hero-band="${esc(b.id)}" aria-pressed="${isOn}"><span class="dot"></span>${esc(b.label)}</button>`;
+    }).join('');
 
     const upcomingHtml = upcoming.map((u) =>
       `<div class="upcoming-card"><div style="font-weight:900;font-size:14px;">${esc(u.id)} ${esc(u.title)}</div><div style="font-size:12px;color:#64748b;margin-top:3px;">${esc(u.subtitle)}</div></div>`
     ).join('');
 
     app.innerHTML =
-      `<section class="hero-banner">` +
+      `<section class="hero">` +
       `<div>` +
-      `<h2 class="hero-title">${acc.icon} 嗨，${esc(acc.name)}！二上數學大冒險</h2>` +
-      `<p class="hero-sub">右置注音幫你讀題、點「🔊 念題目」直接聽，還有時鐘與方格積木陪你看懂每一題！</p>` +
-      `<div class="hero-actions" style="margin-top:12px;">` +
-      `<button type="button" class="btn" id="home-switch-user">👤 目前學員：${esc(acc.name)} ▾</button>` +
-      `<button type="button" class="btn amber" id="home-quick-8">⚡ 馬上練 8 題</button>` +
+      `<h2>${acc.icon} ${esc(acc.name)} 的二上數學特訓 <span class="grad">數感能力天梯</span></h2>` +
+      `<p class="hero-sub">先挑你想練的題目類型和難度！右置注音幫你讀題、點「🔊 念題目」直接聽，還有時鐘與方格積木陪你看懂每一題。</p>` +
+      `<div class="hero-filters">` +
+      `<div class="hero-filter-row"><span class="hero-filter-label">題庫範圍：</span>${trackPillsHtml}</div>` +
+      `<div class="hero-filter-row"><span class="hero-filter-label">難度選擇：</span>${bandPillsHtml}</div>` +
+      `</div>` +
+      `<div class="hero-actions">` +
+      `<button type="button" class="btn sm" id="home-switch-user">👤 目前學員：${esc(acc.name)} ▾</button>` +
+      `<button type="button" class="btn amber sm" id="home-quick-8" ${filteredBank.length === 0 ? 'disabled' : ''}>⚡ 依篩選練 8 題</button>` +
       `</div></div>` +
-      `<div class="hero-stats">` +
-      `<div class="stat-chip">總題庫<strong>${bank.length} 題</strong></div>` +
-      `<div class="stat-chip">已練熟<strong>${masteredCnt} 題</strong></div>` +
-      `<div class="stat-chip">待消滅錯題<strong>${errCnt} 題</strong></div>` +
+      `<div class="hero-stats-grid">` +
+      `<div class="hero-stat-card pri"><b>${globalPct}%</b><span>全冊掌握度</span></div>` +
+      `<div class="hero-stat-card bad"><b>${errInFilter}</b><span>待消滅錯題</span></div>` +
+      `<div class="hero-stat-card ok"><b>${filteredBank.length}</b><span>符合題數</span></div>` +
       `</div></section>` +
       `<section class="morning-banner">` +
       `<div><strong style="font-size:16px;">🧠 早餐 5 分鐘：二上數感腦力體操</strong><div style="font-size:13px;color:#78350f;">免動筆心算九九乘法、鐘面直覺與多幾個少幾個！</div></div>` +
@@ -391,10 +450,62 @@
       `<section class="unit-grid">${unitCardsHtml}${examCardHtml}</section>` +
       `<details class="upcoming-details"><summary>📦 期中單元擴充槽位（U1～U5：第一期預留架構，日後無痛擴充）</summary><div class="upcoming-grid">${upcomingHtml}</div></details>`;
 
+    app.querySelectorAll('[data-hero-track]').forEach((b) => {
+      b.onclick = () => {
+        const tid = b.dataset.heroTrack;
+        if (appState.selectedTracks.includes(tid)) {
+          if (appState.selectedTracks.length <= 1) {
+            toast('至少保留一個題庫範圍喔！');
+            return;
+          }
+          appState.selectedTracks = appState.selectedTracks.filter((x) => x !== tid);
+        } else {
+          appState.selectedTracks.push(tid);
+        }
+        saveHeroFilters();
+        renderHome();
+      };
+    });
+
+    app.querySelectorAll('[data-hero-band]').forEach((b) => {
+      b.onclick = () => {
+        const bid = b.dataset.heroBand;
+        if (appState.selectedBands.includes(bid)) {
+          if (appState.selectedBands.length <= 1) {
+            toast('至少保留一個難度喔！');
+            return;
+          }
+          appState.selectedBands = appState.selectedBands.filter((x) => x !== bid);
+        } else {
+          appState.selectedBands.push(bid);
+        }
+        saveHeroFilters();
+        renderHome();
+      };
+    });
+
     document.getElementById('home-switch-user').onclick = () => openUserModal();
-    document.getElementById('home-quick-8').onclick = () => openArena({ unitId: 'ALL', track: 'ALL', count: 8, autoStart: true });
-    document.getElementById('home-morning-btn').onclick = () => openArena({ unitId: 'ALL', track: 'morning', count: 8, autoStart: true });
-    document.getElementById('home-go-exam-btn').onclick = () => openArena({ unitId: 'EXAM_FINAL', track: 'ALL', count: 'ALL', autoStart: false });
+    document.getElementById('home-quick-8').onclick = () => openArena({
+      unitId: 'ALL',
+      tracks: appState.selectedTracks.slice(),
+      bands: appState.selectedBands.slice(),
+      count: 8,
+      autoStart: true
+    });
+    document.getElementById('home-morning-btn').onclick = () => openArena({
+      unitId: 'ALL',
+      tracks: ['morning'],
+      bands: ['basic', 'standard', 'challenge'],
+      count: 8,
+      autoStart: true
+    });
+    document.getElementById('home-go-exam-btn').onclick = () => openArena({
+      unitId: 'EXAM_FINAL',
+      tracks: ['exam'],
+      bands: appState.selectedBands.slice(),
+      count: 'ALL',
+      autoStart: false
+    });
     document.getElementById('home-go-raw-print').onclick = () => {
       appState.printState.docMode = 'raw_exam';
       if (!appState.printState.rawSchool && typeof EXAM_RAW_PAPERS !== 'undefined' && EXAM_RAW_PAPERS.length) {
@@ -404,12 +515,18 @@
     };
 
     app.querySelectorAll('[data-go-unit]').forEach((b) => {
-      b.onclick = () => openArena({ unitId: b.dataset.goUnit, track: 'ALL', count: 8, autoStart: true });
+      b.onclick = () => openArena({
+        unitId: b.dataset.goUnit,
+        tracks: appState.selectedTracks.slice(),
+        bands: appState.selectedBands.slice(),
+        count: 8,
+        autoStart: true
+      });
     });
     app.querySelectorAll('[data-go-unit-err]').forEach((b) => {
       b.onclick = () => {
         const uid = b.dataset.goUnitErr;
-        const ids = bank.filter((q) => (appState.userData.errorBook || []).includes(q.id) && (q.unitId === uid || q.targetUnitId === uid || (q.unitRefs || []).includes(uid))).map((q) => q.id);
+        const ids = filteredBank.filter((q) => (appState.userData.errorBook || []).includes(q.id) && (q.unitId === uid || q.targetUnitId === uid || (q.unitRefs || []).includes(uid))).map((q) => q.id);
         openArena({ fixedIds: ids, mode: 'error_book', autoStart: true });
       };
     });
@@ -860,6 +977,16 @@
       if (savedZy !== null) appState.bopomofoOn = savedZy === '1';
       const savedFont = localStorage.getItem(KEY_FONT_IDX);
       if (savedFont !== null) appState.fontIdx = Math.min(FONT_LEVELS.length - 1, Math.max(0, parseInt(savedFont, 10) || 1));
+      const savedTracks = JSON.parse(localStorage.getItem(KEY_HERO_TRACKS) || 'null');
+      if (Array.isArray(savedTracks) && savedTracks.length > 0) {
+        const validT = savedTracks.filter((id) => HERO_TRACK_DEFS.some((d) => d.id === id));
+        if (validT.length > 0) appState.selectedTracks = validT;
+      }
+      const savedBands = JSON.parse(localStorage.getItem(KEY_HERO_BANDS) || 'null');
+      if (Array.isArray(savedBands) && savedBands.length > 0) {
+        const validB = savedBands.filter((id) => HERO_BAND_DEFS.some((d) => d.id === id));
+        if (validB.length > 0) appState.selectedBands = validB;
+      }
     } catch (e) {}
 
     applyBopomofoState();
@@ -910,7 +1037,11 @@
 
     // 綁定 Topbar 按鈕
     document.getElementById('nav-home').onclick = renderHome;
-    document.getElementById('nav-arena').onclick = () => openArena();
+    document.getElementById('nav-arena').onclick = () => openArena({
+      unitId: 'ALL',
+      tracks: appState.selectedTracks.slice(),
+      bands: appState.selectedBands.slice()
+    });
     document.getElementById('nav-errors').onclick = renderErrorBook;
     document.getElementById('nav-print').onclick = () => renderPrintCenter();
     document.getElementById('nav-export').onclick = renderExportCenter;

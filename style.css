@@ -186,52 +186,135 @@ html, body {
 /* --------------------------------------------------------------------------
    Dashboard Cards
    -------------------------------------------------------------------------- */
-.hero-banner {
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
-  color: #fff;
+.hero {
+  background: #ffffff;
+  border: 1.5px solid var(--border);
   border-radius: 22px;
-  padding: 20px 22px;
+  padding: clamp(18px, 3vw, 28px);
   box-shadow: var(--shadow);
   margin-bottom: 18px;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
 }
-.hero-title {
-  margin: 0 0 6px;
-  font-size: 22px;
+.hero h2 {
+  margin: 0 0 8px;
+  font-size: clamp(23px, 3vw, 31px);
   font-weight: 900;
+  line-height: 1.25;
+}
+.hero h2 .grad {
+  background: linear-gradient(120deg, var(--primary), #db2777);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .hero-sub {
   margin: 0;
-  font-size: 14px;
-  opacity: 0.94;
-  line-height: 1.5;
+  font-size: 14.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.hero-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+.hero-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hero-filter-label {
+  font-weight: 800;
+  font-size: 13.5px;
+  color: #334155;
+  margin-right: 2px;
+  white-space: nowrap;
+}
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 13.5px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  user-select: none;
+}
+.filter-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.filter-pill .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.filter-pill.on {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.filter-pill.band-basic.on {
+  border-color: #16a34a;
+  color: #15803d;
+  background: #dcfce7;
+}
+.filter-pill.band-standard.on {
+  border-color: #d97706;
+  color: #b45309;
+  background: #fef3c7;
+}
+.filter-pill.band-challenge.on {
+  border-color: #dc2626;
+  color: #b91c1c;
+  background: #fee2e2;
 }
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 14px;
 }
-.hero-stats {
-  display: flex;
+.hero-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  flex-wrap: wrap;
 }
-.stat-chip {
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 14px;
-  padding: 8px 13px;
-  font-size: 13px;
+.hero-stat-card {
+  padding: 15px 12px;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.hero-stat-card b {
+  font-family: "Outfit", "Noto Sans TC", sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.hero-stat-card span {
+  font-size: 12.5px;
+  color: var(--muted);
   font-weight: 700;
+  margin-top: 4px;
 }
-.stat-chip strong {
-  display: block;
-  font-size: 18px;
-}
+.hero-stat-card.pri b { color: var(--primary); }
+.hero-stat-card.bad b { color: var(--bad); }
+.hero-stat-card.ok b { color: var(--ok); }
 
 .btn {
   display: inline-flex;
@@ -1040,6 +1123,9 @@ body.print-hide-zhuyin .paper .zy-rt {
    RWD (iPad 768px & Mobile 390px 零水平溢位)
    -------------------------------------------------------------------------- */
 @media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
   .print-layout {
     grid-template-columns: 1fr;
   }
@@ -1072,8 +1158,15 @@ body.print-hide-zhuyin .paper .zy-rt {
   .app {
     padding: 12px 10px 48px;
   }
-  .hero-banner {
-    padding: 16px;
+  .hero {
+    padding: 15px 13px;
+  }
+  .hero-stat-card b {
+    font-size: 23px;
+  }
+  .filter-pill {
+    padding: 6px 10px;
+    font-size: 12.5px;
   }
   .q-card {
     padding: 14px 12px;

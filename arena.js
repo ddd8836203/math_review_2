@@ -47,9 +47,31 @@
     const init = ctx.initialFilter || {};
     const defaultCount = 8;
 
+    const ALL_TRACKS = ['textbook', 'trap', 'morning', 'exam'];
+    const ALL_BANDS = ['basic', 'standard', 'challenge'];
+
+    function getTrackForQ(q) {
+      return q.sourceType === 'exam' ? 'exam' : (q.track || 'textbook');
+    }
+
+    function getBandForQ(q) {
+      const lv = Number((q && q.level) || 1);
+      if (lv <= 2) return 'basic';
+      if (lv <= 4) return 'standard';
+      return 'challenge';
+    }
+
+    const initTracks = Array.isArray(init.tracks) && init.tracks.length
+      ? init.tracks.slice()
+      : (init.track && init.track !== 'ALL' ? [init.track] : ALL_TRACKS.slice());
+    const initBands = Array.isArray(init.bands) && init.bands.length
+      ? init.bands.slice()
+      : ALL_BANDS.slice();
+
     const state = {
       unitId: init.unitId || 'ALL',
-      track: init.track || 'ALL',
+      tracks: initTracks,
+      bands: initBands,
       schoolId: init.schoolId || 'ALL',
       mode: init.mode || 'practice', // practice | exam | blind | qr_sheet | error_book
       sliceCount: init.count || defaultCount,
@@ -82,12 +104,11 @@
             (Array.isArray(q.unitRefs) && q.unitRefs.includes(state.unitId));
           if (!matchesUnit) return false;
         }
-        if (state.track !== 'ALL') {
-          if (state.track === 'exam') {
-            if (q.sourceType !== 'exam') return false;
-          } else if (q.track !== state.track) {
-            return false;
-          }
+        if (state.tracks.length > 0 && state.tracks.length < ALL_TRACKS.length) {
+          if (!state.tracks.includes(getTrackForQ(q))) return false;
+        }
+        if (state.bands.length > 0 && state.bands.length < ALL_BANDS.length) {
+          if (!state.bands.includes(getBandForQ(q))) return false;
         }
         return true;
       });
@@ -138,11 +159,16 @@
       ];
 
       const trackChips = [
-        { id: 'ALL', label: '全部題型' },
         { id: 'textbook', label: '📖 課本圖解' },
         { id: 'trap', label: '🎯 段考陷阱' },
         { id: 'morning', label: '🧠 早餐數感' },
         { id: 'exam', label: '🏫 名校真題' }
+      ];
+
+      const bandChips = [
+        { id: 'basic', label: '🟢 基礎 (L1~L2)' },
+        { id: 'standard', label: '🟡 進階陷阱 (L3~L4)' },
+        { id: 'challenge', label: '🔴 數感挑戰 (L5)' }
       ];
 
       const countChips = [
@@ -167,8 +193,13 @@
             schools.map((s) => `<button type="button" class="chip-btn ${state.schoolId === s.id ? 'active' : ''}" data-school="${esc(s.id)}">${esc(s.title)}</button>`).join('') +
             `</div>`
           : '') +
-        `<div class="filter-row"><span class="filter-label">訓練軌道</span>` +
-        trackChips.map((c) => `<button type="button" class="chip-btn ${state.track === c.id ? 'active' : ''}" data-track="${c.id}">${esc(c.label)}</button>`).join('') +
+        `<div class="filter-row"><span class="filter-label">題庫類型</span>` +
+        `<button type="button" class="chip-btn ${state.tracks.length === ALL_TRACKS.length ? 'active' : ''}" data-track-all="1">全選類型</button>` +
+        trackChips.map((c) => `<button type="button" class="chip-btn ${state.tracks.includes(c.id) ? 'active' : ''}" data-track="${c.id}">${esc(c.label)}</button>`).join('') +
+        `</div>` +
+        `<div class="filter-row"><span class="filter-label">難度選擇</span>` +
+        `<button type="button" class="chip-btn ${state.bands.length === ALL_BANDS.length ? 'active' : ''}" data-band-all="1">全部難度</button>` +
+        bandChips.map((c) => `<button type="button" class="chip-btn ${state.bands.includes(c.id) ? 'active' : ''}" data-band="${c.id}">${esc(c.label)}</button>`).join('') +
         `</div>` +
         `<div class="filter-row"><span class="filter-label">練習模式</span>` +
         `<button type="button" class="chip-btn ${state.mode === 'practice' ? 'active' : ''}" data-mode="practice">💡 即時看圖解</button>` +
@@ -495,8 +526,33 @@
         containerEl.querySelectorAll('[data-school]').forEach((b) => {
           b.onclick = () => { state.schoolId = b.dataset.school; render(); };
         });
+        const trackAllBtn = containerEl.querySelector('[data-track-all]');
+        if (trackAllBtn) trackAllBtn.onclick = () => { state.tracks = ALL_TRACKS.slice(); render(); };
         containerEl.querySelectorAll('[data-track]').forEach((b) => {
-          b.onclick = () => { state.track = b.dataset.track; render(); };
+          b.onclick = () => {
+            const tid = b.dataset.track;
+            if (state.tracks.includes(tid)) {
+              if (state.tracks.length <= 1) { ctx.toast('至少保留一個題庫類型喔！'); return; }
+              state.tracks = state.tracks.filter((x) => x !== tid);
+            } else {
+              state.tracks.push(tid);
+            }
+            render();
+          };
+        });
+        const bandAllBtn = containerEl.querySelector('[data-band-all]');
+        if (bandAllBtn) bandAllBtn.onclick = () => { state.bands = ALL_BANDS.slice(); render(); };
+        containerEl.querySelectorAll('[data-band]').forEach((b) => {
+          b.onclick = () => {
+            const bid = b.dataset.band;
+            if (state.bands.includes(bid)) {
+              if (state.bands.length <= 1) { ctx.toast('至少保留一個難度喔！'); return; }
+              state.bands = state.bands.filter((x) => x !== bid);
+            } else {
+              state.bands.push(bid);
+            }
+            render();
+          };
         });
         containerEl.querySelectorAll('[data-mode]').forEach((b) => {
           b.onclick = () => { state.mode = b.dataset.mode; render(); };
