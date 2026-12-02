@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>二上數學特訓｜右置注音・圖解積木・念題目・A4 出卷</title>
+  <meta name="description" content="國小二年級上學期數學（翰林版）特訓網站：支援課本級右置直排注音一鍵切換、念題目語音報讀、四大 SVG 圖解積木、手繪畫鐘自評、15 校期末真題與 A4 雙模式出卷。">
+  <meta name="theme-color" content="#5b4bdb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="二上數學">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%235b4bdb'/><text x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>數</text></svg>">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="lib/bopomofo.css?v=20261202_3">
+  <link rel="stylesheet" href="style.css?v=20261202_3">
+
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script defer src="lib/ruby_override.js?v=20261202_3"></script>
+  <script defer src="lib/g2_account_sync.js?v=20261202_3"></script>
+  <script defer src="lib/print_qr_core.js?v=20261202_3"></script>
+  <script defer src="lib/ai_export_core.js?v=20261202_3"></script>
+  <script defer src="tts_g2.js?v=20261202_3"></script>
+  <script defer src="sound.js?v=20261202_3"></script>
+  <script defer src="kids_math_g2.js?v=20261202_3"></script>
+  <script defer src="data.js?v=20261202_3"></script>
+  <script defer src="arena.js?v=20261202_3"></script>
+  <script defer src="app.js?v=20261202_3"></script>
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar no-print">
+    <button class="brand" id="nav-home" type="button" aria-label="回首頁">
+      <span class="brand-mark">數</span>
+      <span class="brand-text">
+        <h1>二上數學特訓</h1>
+        <small>翰林期末 U6~U10 × 15 校真題</small>
+      </span>
+    </button>
+    <nav class="nav" aria-label="主選單">
+      <button class="nav-btn bopomofo-toggle-btn is-on" id="nav-bopomofo-toggle" type="button" aria-pressed="true" title="一鍵切換全句注音輔助 / 純國字讀題">
+        🔤 <span class="nav-label">全句注音：開</span><span class="nav-short-state" aria-hidden="true">開</span>
+      </button>
+      <button class="nav-btn user-switch-btn" id="nav-user" type="button" title="切換使用人員 / 帳號管理">
+        <span id="nav-user-icon">🦁</span>
+        <span id="nav-user-name">Ian</span>
+        <span class="user-caret">▾</span>
+      </button>
+      <button class="nav-btn" id="nav-arena" type="button">🎯 <span class="nav-label">練習場</span></button>
+      <button class="nav-btn" id="nav-errors" type="button">🔥 <span class="nav-label">錯題本</span> <b class="pill zero" id="nav-error-count">0</b></button>
+      <button class="nav-btn" id="nav-print" type="button">🖨️ <span class="nav-label">A4 出卷</span></button>
+      <button class="nav-btn nav-compact" id="nav-font" type="button" title="切換題目字體大小（5段字級）">🔠 <b id="nav-font-label">100%</b></button>
+      <button class="nav-btn nav-compact" id="nav-sound" type="button" title="切換答題音效開關">🔊</button>
+      <button class="nav-btn primary" id="nav-export" type="button">📤 <span class="nav-label">匯出給 AI</span></button>
+    </nav>
+  </header>
+
+  <main id="app" class="app">
+    <p class="loading">載入中…</p>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="loading">這個網站需要開啟 JavaScript。</p></noscript>
+</body>
+</html>
