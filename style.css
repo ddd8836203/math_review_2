@@ -189,18 +189,18 @@ html, body {
 .hero {
   background: #ffffff;
   border: 1.5px solid var(--border);
-  border-radius: 22px;
-  padding: clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+  padding: 16px 20px;
   box-shadow: var(--shadow);
-  margin-bottom: 18px;
+  margin-bottom: 14px;
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 20px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 235px;
+  gap: 16px;
+  align-items: stretch;
 }
 .hero h2 {
-  margin: 0 0 8px;
-  font-size: clamp(23px, 3vw, 31px);
+  margin: 0 0 5px;
+  font-size: clamp(20px, 2.3vw, 25px);
   font-weight: 900;
   line-height: 1.25;
 }
@@ -212,25 +212,25 @@ html, body {
 }
 .hero-sub {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 13px;
   color: var(--muted);
-  line-height: 1.55;
+  line-height: 1.45;
 }
 .hero-filters {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 7px;
+  margin-top: 10px;
 }
 .hero-filter-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 .hero-filter-label {
   font-weight: 800;
-  font-size: 13.5px;
+  font-size: 13px;
   color: #334155;
   margin-right: 2px;
   white-space: nowrap;
@@ -238,27 +238,29 @@ html, body {
 .filter-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 13px;
+  gap: 5px;
+  padding: 5px 11px;
   border-radius: 999px;
   font-weight: 800;
-  font-size: 13.5px;
+  font-size: 13px;
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
   color: #64748b;
   cursor: pointer;
   transition: all 0.14s ease;
   user-select: none;
+  white-space: nowrap;
 }
 .filter-pill:hover {
   border-color: var(--primary);
   color: var(--primary);
 }
-.filter-pill .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
+.filter-pill:focus {
+  outline: none;
+}
+.filter-pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .filter-pill.on {
   border-color: var(--primary);
@@ -284,37 +286,47 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
-.hero-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+.hero-stats-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
 }
-.hero-stat-card {
-  padding: 15px 12px;
-  border-radius: 16px;
+.hero-stat-row {
+  padding: 9px 13px;
+  border-radius: 12px;
   background: #f8fafc;
   border: 1.5px solid var(--border);
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
 }
-.hero-stat-card b {
-  font-family: "Outfit", "Noto Sans TC", sans-serif;
-  font-size: 28px;
+.hero-stat-row .hs-label {
+  font-size: 13px;
+  color: #475569;
   font-weight: 800;
-  line-height: 1.15;
+  white-space: nowrap;
 }
-.hero-stat-card span {
-  font-size: 12.5px;
-  color: var(--muted);
+.hero-stat-row .hs-val {
+  font-family: "Outfit", "Noto Sans TC", sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.hero-stat-row .hs-sub {
+  font-size: 12px;
   font-weight: 700;
-  margin-top: 4px;
+  color: var(--muted);
+  margin-left: 3px;
 }
-.hero-stat-card.pri b { color: var(--primary); }
-.hero-stat-card.bad b { color: var(--bad); }
-.hero-stat-card.ok b { color: var(--ok); }
+.hero-stat-row.pri .hs-val { color: var(--primary); }
+.hero-stat-row.bad .hs-val { color: var(--bad); }
+.hero-stat-row.ok .hs-val { color: var(--ok); }
 
 .btn {
   display: inline-flex;
@@ -1123,11 +1135,15 @@ body.print-hide-zhuyin .paper .zy-rt {
    RWD (iPad 768px & Mobile 390px 零水平溢位)
    -------------------------------------------------------------------------- */
 @media (max-width: 900px) {
-  .hero {
-    grid-template-columns: 1fr;
-  }
   .print-layout {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 }
 
@@ -1159,14 +1175,17 @@ body.print-hide-zhuyin .paper .zy-rt {
     padding: 12px 10px 48px;
   }
   .hero {
-    padding: 15px 13px;
+    padding: 13px 12px;
   }
-  .hero-stat-card b {
-    font-size: 23px;
+  .hero-stat-row {
+    padding: 7px 11px;
+  }
+  .hero-stat-row .hs-val {
+    font-size: 18px;
   }
   .filter-pill {
-    padding: 6px 10px;
-    font-size: 12.5px;
+    padding: 5px 9px;
+    font-size: 12px;
   }
   .q-card {
     padding: 14px 12px;

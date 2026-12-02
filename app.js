@@ -412,12 +412,12 @@
 
     const trackPillsHtml = HERO_TRACK_DEFS.map((t) => {
       const isOn = appState.selectedTracks.includes(t.id);
-      return `<button type="button" class="filter-pill ${isOn ? 'on' : ''}" data-hero-track="${esc(t.id)}" aria-pressed="${isOn}"><span class="dot"></span>${esc(t.label)}</button>`;
+      return `<button type="button" class="filter-pill ${isOn ? 'on' : ''}" data-hero-track="${esc(t.id)}" aria-pressed="${isOn}">${esc(t.label)}</button>`;
     }).join('');
 
     const bandPillsHtml = HERO_BAND_DEFS.map((b) => {
       const isOn = appState.selectedBands.includes(b.id);
-      return `<button type="button" class="filter-pill band-${esc(b.id)} ${isOn ? 'on' : ''}" data-hero-band="${esc(b.id)}" aria-pressed="${isOn}"><span class="dot"></span>${esc(b.label)}</button>`;
+      return `<button type="button" class="filter-pill band-${esc(b.id)} ${isOn ? 'on' : ''}" data-hero-band="${esc(b.id)}" aria-pressed="${isOn}">${esc(b.label)}</button>`;
     }).join('');
 
     const upcomingHtml = upcoming.map((u) =>
@@ -428,7 +428,7 @@
       `<section class="hero">` +
       `<div>` +
       `<h2>${acc.icon} ${esc(acc.name)} 的二上數學特訓 <span class="grad">數感能力天梯</span></h2>` +
-      `<p class="hero-sub">先挑你想練的題目類型和難度！右置注音幫你讀題、點「🔊 念題目」直接聽，還有時鐘與方格積木陪你看懂每一題。</p>` +
+      `<p class="hero-sub">先挑題型與難度！右置注音配「🔊 念題目」直接聽，還有時鐘與方格積木圖解。</p>` +
       `<div class="hero-filters">` +
       `<div class="hero-filter-row"><span class="hero-filter-label">題庫範圍：</span>${trackPillsHtml}</div>` +
       `<div class="hero-filter-row"><span class="hero-filter-label">難度選擇：</span>${bandPillsHtml}</div>` +
@@ -437,10 +437,10 @@
       `<button type="button" class="btn sm" id="home-switch-user">👤 目前學員：${esc(acc.name)} ▾</button>` +
       `<button type="button" class="btn amber sm" id="home-quick-8" ${filteredBank.length === 0 ? 'disabled' : ''}>⚡ 依篩選練 8 題</button>` +
       `</div></div>` +
-      `<div class="hero-stats-grid">` +
-      `<div class="hero-stat-card pri"><b>${globalPct}%</b><span>全冊掌握度</span></div>` +
-      `<div class="hero-stat-card bad"><b>${errInFilter}</b><span>待消滅錯題</span></div>` +
-      `<div class="hero-stat-card ok"><b>${filteredBank.length}</b><span>符合題數</span></div>` +
+      `<div class="hero-stats-stack">` +
+      `<div class="hero-stat-row pri"><span class="hs-label">🎯 掌握進度</span><span class="hs-val">${globalPct}%<small class="hs-sub">(${masteredInFilter}題)</small></span></div>` +
+      `<div class="hero-stat-row ok"><span class="hs-label">📚 符合總題數</span><span class="hs-val">${filteredBank.length}<small class="hs-sub">題</small></span></div>` +
+      `<div class="hero-stat-row bad"><span class="hs-label">🔥 待消滅錯題</span><span class="hs-val">${errInFilter}<small class="hs-sub">題</small></span></div>` +
       `</div></section>` +
       `<section class="morning-banner">` +
       `<div><strong style="font-size:16px;">🧠 早餐 5 分鐘：二上數感腦力體操</strong><div style="font-size:13px;color:#78350f;">免動筆心算九九乘法、鐘面直覺與多幾個少幾個！</div></div>` +
