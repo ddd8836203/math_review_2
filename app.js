@@ -153,10 +153,19 @@
 
   function refreshNav() {
     const acc = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+    const t = typeof syncMod.applyAccountTheme === 'function'
+      ? syncMod.applyAccountTheme(acc.id, document)
+      : (acc.theme || {});
     const iconEl = document.getElementById('nav-user-icon');
     const nameEl = document.getElementById('nav-user-name');
+    const userBtn = document.getElementById('nav-user');
     if (iconEl) iconEl.textContent = acc.icon;
     if (nameEl) nameEl.textContent = acc.name;
+    if (userBtn && t.primary) {
+      userBtn.style.borderColor = t.primary;
+      userBtn.style.background = t.soft;
+      userBtn.style.color = t.primaryDark || t.primary;
+    }
 
     const errCount = (appState.userData.errorBook || []).length;
     const pill = document.getElementById('nav-error-count');
@@ -263,29 +272,43 @@
     modal.id = 'g2-user-modal';
     modal.className = 'modal-backdrop';
 
-    const rowsHtml = syncMod.ACCOUNTS.map((acc) => {
+    const renderAccountRows = (list) => list.map((acc) => {
       const isCur = acc.id === appState.userId;
+      const t = (typeof syncMod.getAccountTheme === 'function' ? syncMod.getAccountTheme(acc.id) : acc.theme) || {};
       const shareUrl = `${PUBLIC_BASE_URL}?user=${encodeURIComponent(acc.id)}`;
+      const btnBg = isCur ? (t.primary || '#5b4bdb') : '#ffffff';
+      const btnFg = isCur ? '#ffffff' : (t.primaryDark || t.primary || '#0f172a');
+      const btnBd = t.primary || '#cbd5e1';
+      const chipBg = isCur ? 'rgba(255,255,255,0.22)' : (t.soft || '#eef2ff');
+      const chipFg = isCur ? '#ffffff' : (t.primaryDark || t.primary || '#334155');
       return (
-        `<div class="user-option-row ${isCur ? 'active' : ''}">` +
-        `<button type="button" class="btn sm ${isCur ? 'primary' : ''}" data-pick-uid="${esc(acc.id)}" style="flex:1;justify-content:flex-start;">` +
+        `<div class="user-option-row ${isCur ? 'active' : ''}" style="--u-color:${esc(t.primary || '#5b4bdb')};--u-bg:${esc(t.soft || '#f8fafc')};--u-border:${esc(t.border || '#e2e8f0')};--u-strip:${esc(t.topbarStrip || t.primary || '#5b4bdb')};">` +
+        `<button type="button" class="btn sm" data-pick-uid="${esc(acc.id)}" style="flex:1;justify-content:flex-start;background:${esc(btnBg)};border-color:${esc(btnBd)};color:${esc(btnFg)};">` +
+        `<span class="u-theme-swatch" style="background:${esc(isCur ? '#ffffff' : (t.topbarStrip || t.primary || '#5b4bdb'))};"></span>` +
         `<span>${acc.icon}</span> <span>${esc(acc.name)}</span>` +
-        `${acc.protected ? '<small style="opacity:0.75;margin-left:6px;">(保護帳號)</small>' : '<small style="opacity:0.75;margin-left:6px;">(測試沙盒)</small>'}` +
+        `${t.label ? `<span class="u-theme-chip" style="background:${esc(chipBg)};color:${esc(chipFg)};">${esc(t.label)}</span>` : ''}` +
+        `${isCur ? '<small style="margin-left:auto;font-weight:900;">✔ 使用中</small>' : ''}` +
         `</button>` +
-        `<button type="button" class="btn sm" data-copy-link="${esc(shareUrl)}" title="複製專屬網址">🔗 連結</button>` +
+        `<button type="button" class="btn sm" data-copy-link="${esc(shareUrl)}" title="複製專屬網址" style="background:#ffffff;">🔗 連結</button>` +
         (acc.isTest ? `<button type="button" class="btn sm danger" data-reset-uid="${esc(acc.id)}">歸零</button>` : '') +
         `</div>`
       );
     }).join('');
 
+    const formalList = syncMod.ACCOUNTS.filter((a) => !a.isTest);
+    const testList = syncMod.ACCOUNTS.filter((a) => a.isTest);
+
     modal.innerHTML =
       `<div class="modal-card">` +
       `<div style="display:flex;justify-content:space-between;align-items:center;">` +
-      `<h2 style="margin:0;font-size:19px;">${opts.firstVisit ? '👋 請先點選你的名字再開始練習' : '👤 切換使用人員 / 專屬連結'}</h2>` +
+      `<h2 style="margin:0;font-size:19px;">${opts.firstVisit ? '👋 請先點選你的動物頭像與顏色' : '👤 切換使用人員 / 專屬動物配色'}</h2>` +
       (!opts.firstVisit ? `<button type="button" class="btn sm" id="close-user-modal">✕</button>` : '') +
       `</div>` +
-      `<p style="font-size:13px;color:#475569;margin:6px 0 0;">正式學員學習紀錄自動雙向保護備份；手機掃碼或複製「🔗 連結」即可免選直入。</p>` +
-      `<div class="user-option-list">${rowsHtml}</div>` +
+      `<p style="font-size:13px;color:#475569;margin:6px 0 0;">每個動物都有專屬顏色，進到錯的顏色就知道切錯帳號囉！點「🔗 連結」可複製專屬網址。</p>` +
+      `<div class="user-group-label">🎓 正式學員（${formalList.length} 位・保護帳號）</div>` +
+      `<div class="user-option-list">${renderAccountRows(formalList)}</div>` +
+      `<div class="user-group-label">🧪 測試沙盒帳號（可歸零）</div>` +
+      `<div class="user-option-list">${renderAccountRows(testList)}</div>` +
       `</div>`;
 
     document.body.appendChild(modal);
@@ -424,6 +447,7 @@
       `<div class="upcoming-card"><div style="font-weight:900;font-size:14px;">${esc(u.id)} ${esc(u.title)}</div><div style="font-size:12px;color:#64748b;margin-top:3px;">${esc(u.subtitle)}</div></div>`
     ).join('');
 
+    const accTheme = (typeof syncMod.getAccountTheme === 'function' ? syncMod.getAccountTheme(acc.id) : acc.theme) || {};
     app.innerHTML =
       `<section class="hero">` +
       `<div>` +
@@ -434,7 +458,7 @@
       `<div class="hero-filter-row"><span class="hero-filter-label">難度選擇：</span>${bandPillsHtml}</div>` +
       `</div>` +
       `<div class="hero-actions">` +
-      `<button type="button" class="btn sm" id="home-switch-user">👤 目前學員：${esc(acc.name)} ▾</button>` +
+      `<button type="button" class="btn sm" id="home-switch-user" style="border-color:${esc(accTheme.primary || '#5b4bdb')};background:${esc(accTheme.soft || '#eef2ff')};color:${esc(accTheme.primaryDark || accTheme.primary || '#4338ca')};">${acc.icon} 目前學員：${esc(acc.name)}${accTheme.label ? ` · ${esc(accTheme.label)}` : ''} ▾</button>` +
       `<button type="button" class="btn amber sm" id="home-quick-8" ${filteredBank.length === 0 ? 'disabled' : ''}>⚡ 依篩選練 8 題</button>` +
       `</div></div>` +
       `<div class="hero-stats-stack">` +
