@@ -527,7 +527,11 @@
           b.onclick = () => { state.schoolId = b.dataset.school; render(); };
         });
         const trackAllBtn = containerEl.querySelector('[data-track-all]');
-        if (trackAllBtn) trackAllBtn.onclick = () => { state.tracks = ALL_TRACKS.slice(); render(); };
+        if (trackAllBtn) trackAllBtn.onclick = () => {
+          state.tracks = ALL_TRACKS.slice();
+          if (typeof ctx.onFilterChange === 'function') ctx.onFilterChange({ tracks: state.tracks.slice(), bands: state.bands.slice() });
+          render();
+        };
         containerEl.querySelectorAll('[data-track]').forEach((b) => {
           b.onclick = () => {
             const tid = b.dataset.track;
@@ -537,11 +541,16 @@
             } else {
               state.tracks.push(tid);
             }
+            if (typeof ctx.onFilterChange === 'function') ctx.onFilterChange({ tracks: state.tracks.slice(), bands: state.bands.slice() });
             render();
           };
         });
         const bandAllBtn = containerEl.querySelector('[data-band-all]');
-        if (bandAllBtn) bandAllBtn.onclick = () => { state.bands = ALL_BANDS.slice(); render(); };
+        if (bandAllBtn) bandAllBtn.onclick = () => {
+          state.bands = ALL_BANDS.slice();
+          if (typeof ctx.onFilterChange === 'function') ctx.onFilterChange({ tracks: state.tracks.slice(), bands: state.bands.slice() });
+          render();
+        };
         containerEl.querySelectorAll('[data-band]').forEach((b) => {
           b.onclick = () => {
             const bid = b.dataset.band;
@@ -551,6 +560,7 @@
             } else {
               state.bands.push(bid);
             }
+            if (typeof ctx.onFilterChange === 'function') ctx.onFilterChange({ tracks: state.tracks.slice(), bands: state.bands.slice() });
             render();
           };
         });

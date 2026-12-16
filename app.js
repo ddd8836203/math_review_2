@@ -1,7 +1,7 @@
 /* ==========================================================================
    國小二年級上學期 數學（翰林版）主應用程式 (app.js)
    包含：首頁儀表板、6 位保護帳號防呆、Firebase /g2_math_* 雙向同步、
-         PrintQRCore v1.0.0、含注音/純國字 A4 雙軌出卷、15 校原卷直印與 AI 匯出
+         PrintQRCore v1.1.0、含注音/純國字 A4 雙軌出卷、15 校原卷直印與 AI 匯出
    ========================================================================== */
 (function (root) {
   'use strict';
@@ -381,6 +381,31 @@
     } catch (e) {}
   }
 
+  function heroTracksToPrintTrack(tracks) {
+    const valid = Array.isArray(tracks)
+      ? Array.from(new Set(tracks.filter((id) => HERO_TRACK_DEFS.some((d) => d.id === id))))
+      : [];
+    if (valid.length === 0 || valid.length >= HERO_TRACK_DEFS.length) return 'ALL';
+    return valid;
+  }
+
+  function heroBandsToPrintDifficulty(bands) {
+    const valid = Array.isArray(bands)
+      ? Array.from(new Set(bands.filter((id) => HERO_BAND_DEFS.some((d) => d.id === id))))
+      : [];
+    if (valid.length === 0 || valid.length >= HERO_BAND_DEFS.length) return 'ALL';
+    const levels = [];
+    if (valid.includes('basic')) levels.push('1', '2');
+    if (valid.includes('standard')) levels.push('3', '4');
+    if (valid.includes('challenge')) levels.push('5');
+    return levels.length === 5 ? 'ALL' : levels;
+  }
+
+  function syncHeroFiltersToPrintState() {
+    appState.printState.track = heroTracksToPrintTrack(appState.selectedTracks);
+    appState.printState.difficulty = heroBandsToPrintDifficulty(appState.selectedBands);
+  }
+
   /* --------------------------------------------------------------------------
      首頁儀表板 (Home)
      -------------------------------------------------------------------------- */
@@ -532,6 +557,10 @@
     });
     document.getElementById('home-go-raw-print').onclick = () => {
       appState.printState.docMode = 'raw_exam';
+      if (appState.printState.unitId !== 'ERROR_BOOK') {
+        syncHeroFiltersToPrintState();
+      }
+      appState.printState.selectedIds = null;
       if (!appState.printState.rawSchool && typeof EXAM_RAW_PAPERS !== 'undefined' && EXAM_RAW_PAPERS.length) {
         appState.printState.rawSchool = EXAM_RAW_PAPERS[0].id;
       }
@@ -569,8 +598,33 @@
       userData: appState.userData,
       recordAnswer: recordAnswer,
       navigateHome: renderHome,
+      onFilterChange: (next) => {
+        if (!next || typeof next !== 'object') return;
+        let changed = false;
+        if (Array.isArray(next.tracks)) {
+          const validT = Array.from(new Set(next.tracks.filter((id) => HERO_TRACK_DEFS.some((d) => d.id === id))));
+          if (validT.length > 0) {
+            appState.selectedTracks = validT;
+            changed = true;
+          }
+        }
+        if (Array.isArray(next.bands)) {
+          const validB = Array.from(new Set(next.bands.filter((id) => HERO_BAND_DEFS.some((d) => d.id === id))));
+          if (validB.length > 0) {
+            appState.selectedBands = validB;
+            changed = true;
+          }
+        }
+        if (changed) saveHeroFilters();
+      },
       openPrintWithPreset: (preset) => {
         Object.assign(appState.printState, preset || {});
+        if (appState.printState.unitId === 'ERROR_BOOK') {
+          appState.printState.track = 'ALL';
+          appState.printState.difficulty = 'ALL';
+        } else {
+          syncHeroFiltersToPrintState();
+        }
         appState.printState.selectedIds = null;
         renderPrintCenter();
       },
@@ -623,6 +677,8 @@
     const printBtn = document.getElementById('err-print-btn');
     if (printBtn) printBtn.onclick = () => {
       appState.printState.unitId = 'ERROR_BOOK';
+      appState.printState.track = 'ALL';
+      appState.printState.difficulty = 'ALL';
       appState.printState.selectedIds = null;
       appState.printState.docMode = 'student';
       renderPrintCenter();
@@ -759,10 +815,10 @@
           basePool: scopePool,
           batchDefs: batchDefs,
           bandDefs: bandDefs,
-          activeBatch: ps.track,
-          activeBand: ps.difficulty
+          activeBatches: ps.track,
+          activeBands: ps.difficulty
         })
-      : { basePool: scopePool, batchPool: scopePool, pool: scopePool, batchCounts: { ALL: scopePool.length }, bandCounts: { ALL: scopePool.length }, activeBatch: 'ALL', activeBand: 'ALL' };
+      : { basePool: scopePool, batchPool: scopePool, pool: scopePool, batchCounts: { ALL: scopePool.length }, bandCounts: { ALL: scopePool.length }, activeBatch: 'ALL', activeBand: 'ALL', activeBatches: ['ALL'], activeBands: ['ALL'] };
 
     ps.track = cascade.activeBatch;
     ps.difficulty = cascade.activeBand;
@@ -806,6 +862,16 @@
     } else {
       updatePrintPageStyle('portrait');
       const isStudent = ps.docMode === 'student';
+      const activeTrackLabels = !cascade.activeBatches.includes('ALL')
+        ? batchDefs.filter((d) => d.id !== 'ALL' && cascade.activeBatches.includes(d.id)).map((d) => d.label)
+        : [];
+      const activeBandLabels = !cascade.activeBands.includes('ALL')
+        ? bandDefs.filter((d) => d.id !== 'ALL' && cascade.activeBands.includes(d.id)).map((d) => d.label)
+        : [];
+      const filterSubtitleParts = [];
+      if (activeTrackLabels.length > 0) filterSubtitleParts.push(`題型：${activeTrackLabels.join('＋')}`);
+      if (activeBandLabels.length > 0) filterSubtitleParts.push(`難度：${activeBandLabels.join('＋')}`);
+      const filterSubtitle = filterSubtitleParts.length > 0 ? ` ｜ ${filterSubtitleParts.join(' ｜ ')}` : '';
       const bodyRows = selectedQuestions.length === 0
         ? `<p style="padding:24px;text-align:center;color:#64748b;">此篩選條件目前沒有題目，請調整範圍或點擊「重新抽題」。</p>`
         : selectedQuestions.map((q, idx) => isStudent ? renderPrintStudentQuestion(q, idx) : renderPrintAnswerQuestion(q, idx)).join('');
@@ -815,7 +881,7 @@
         `<div class="paper-header">` +
         `<div>` +
         `<h2 style="margin:0 0 4px;font-size:18px;">翰林二上數學練習卷（${isStudent ? '學生空白卷' : '家長圖解詳解卷'}）</h2>` +
-        `<div style="font-size:13px;color:#334155;">學員：<strong>${esc(acc.name)}</strong> ｜ 範圍：${esc(ps.unitId)} ｜ 共 ${selectedQuestions.length} 題 ｜ 日期：＿＿＿＿月＿＿＿＿日</div>` +
+        `<div style="font-size:13px;color:#334155;">學員：<strong>${esc(acc.name)}</strong> ｜ 範圍：${esc(ps.unitId)}${esc(filterSubtitle)} ｜ 共 ${selectedQuestions.length} 題 ｜ 日期：＿＿＿＿月＿＿＿＿日</div>` +
         `</div>` +
         `<div class="paper-qr-box">${qrSvg}<div>手機掃碼對答案</div></div>` +
         `</div>` +
@@ -823,14 +889,22 @@
         `</div>`;
     }
 
+    const isSelActive = (activeArr, id, fallbackVal) => (
+      root.PrintQRCore && typeof root.PrintQRCore.isSelectionActive === 'function'
+        ? root.PrintQRCore.isSelectionActive(activeArr, id)
+        : fallbackVal === id
+    );
+
     const trackOpts = batchDefs.map((def) => {
       const cnt = cascade.batchCounts[def.id] || 0;
-      return `<button type="button" class="chip-btn ${ps.track === def.id ? 'active' : ''}" data-p-track="${def.id}" ${def.id !== 'ALL' && cnt === 0 ? 'disabled' : ''}>${esc(def.label)} (${cnt})</button>`;
+      const isOn = isSelActive(cascade.activeBatches, def.id, ps.track);
+      return `<button type="button" class="chip-btn ${isOn ? 'active' : ''}" data-p-track="${def.id}" aria-pressed="${isOn}" ${def.id !== 'ALL' && cnt === 0 ? 'disabled' : ''}>${esc(def.label)} (${cnt})</button>`;
     }).join('');
 
     const diffOpts = bandDefs.map((def) => {
       const cnt = cascade.bandCounts[def.id] || 0;
-      return `<button type="button" class="chip-btn ${ps.difficulty === def.id ? 'active' : ''}" data-p-diff="${def.id}" ${def.id !== 'ALL' && cnt === 0 ? 'disabled' : ''}>${esc(def.label)} (${cnt})</button>`;
+      const isOn = isSelActive(cascade.activeBands, def.id, ps.difficulty);
+      return `<button type="button" class="chip-btn ${isOn ? 'active' : ''}" data-p-diff="${def.id}" aria-pressed="${isOn}" ${def.id !== 'ALL' && cnt === 0 ? 'disabled' : ''}>${esc(def.label)} (${cnt})</button>`;
     }).join('');
 
     const rawSchoolOptions = rawPapers.map((p) =>
@@ -906,10 +980,30 @@
       b.onclick = () => { ps.unitId = b.dataset.pUnit; ps.selectedIds = null; renderPrintCenter(); };
     });
     app.querySelectorAll('[data-p-track]').forEach((b) => {
-      b.onclick = () => { ps.track = b.dataset.pTrack; ps.selectedIds = null; renderPrintCenter(); };
+      b.onclick = () => {
+        const clicked = b.dataset.pTrack;
+        if (root.PrintQRCore && typeof root.PrintQRCore.toggleMultiSelection === 'function') {
+          const nextList = root.PrintQRCore.toggleMultiSelection(ps.track, clicked, batchDefs, cascade.batchCounts);
+          ps.track = nextList.length === 1 ? nextList[0] : nextList;
+        } else {
+          ps.track = clicked;
+        }
+        ps.selectedIds = null;
+        renderPrintCenter();
+      };
     });
     app.querySelectorAll('[data-p-diff]').forEach((b) => {
-      b.onclick = () => { ps.difficulty = b.dataset.pDiff; ps.selectedIds = null; renderPrintCenter(); };
+      b.onclick = () => {
+        const clicked = b.dataset.pDiff;
+        if (root.PrintQRCore && typeof root.PrintQRCore.toggleMultiSelection === 'function') {
+          const nextList = root.PrintQRCore.toggleMultiSelection(ps.difficulty, clicked, bandDefs, cascade.bandCounts);
+          ps.difficulty = nextList.length === 1 ? nextList[0] : nextList;
+        } else {
+          ps.difficulty = clicked;
+        }
+        ps.selectedIds = null;
+        renderPrintCenter();
+      };
     });
     const rng = document.getElementById('print-q-range');
     const numInp = document.getElementById('print-q-count-input');
@@ -1067,7 +1161,16 @@
       bands: appState.selectedBands.slice()
     });
     document.getElementById('nav-errors').onclick = renderErrorBook;
-    document.getElementById('nav-print').onclick = () => renderPrintCenter();
+    document.getElementById('nav-print').onclick = () => {
+      if (appState.printState.unitId === 'ERROR_BOOK') {
+        appState.printState.track = 'ALL';
+        appState.printState.difficulty = 'ALL';
+      } else {
+        syncHeroFiltersToPrintState();
+      }
+      appState.printState.selectedIds = null;
+      renderPrintCenter();
+    };
     document.getElementById('nav-export').onclick = renderExportCenter;
     document.getElementById('nav-user').onclick = () => openUserModal();
 
