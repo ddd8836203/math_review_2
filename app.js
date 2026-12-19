@@ -12,6 +12,7 @@
 
   const KEY_ACTIVE_USER = 'g2_math_active_user';
   const KEY_USER_CONFIRMED = 'g2_math_user_confirmed';
+  const GUARD_PREFIX = 'g2_math_v1_';
   const KEY_BOPOMOFO = 'g2_math_bopomofo_on';
   const KEY_FONT_IDX = 'g2_math_font_idx';
   const KEY_HERO_TRACKS = 'g2_math_hero_tracks';
@@ -30,8 +31,18 @@
   ];
 
   const syncMod = root.G2AccountSync;
+  const guardMod = root.G2AccountGuard || null;
   const rubyMod = root.G2RubyEngine;
   const cloud = syncMod.createCloudClient({ subject: 'math', dbUrl: syncMod.FIREBASE_DB_URL });
+
+  function getGuard() {
+    return root.G2AccountGuard || guardMod || null;
+  }
+
+  function getThemeObj(uid) {
+    const acc = syncMod.getAccount(uid) || syncMod.ACCOUNTS[0];
+    return (typeof syncMod.getAccountTheme === 'function' ? syncMod.getAccountTheme(acc.id) : acc.theme) || {};
+  }
 
   const appState = {
     view: 'home', // home | arena | errors | print | export
@@ -153,18 +164,29 @@
 
   function refreshNav() {
     const acc = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+    const guard = getGuard();
+    const lockedUid = guard ? guard.getDeviceLockUid(GUARD_PREFIX) : '';
+    const isLocked = !!(lockedUid && lockedUid === acc.id && !acc.isTest);
     const t = typeof syncMod.applyAccountTheme === 'function'
       ? syncMod.applyAccountTheme(acc.id, document)
       : (acc.theme || {});
     const iconEl = document.getElementById('nav-user-icon');
     const nameEl = document.getElementById('nav-user-name');
     const userBtn = document.getElementById('nav-user');
+    const caretEl = userBtn ? userBtn.querySelector('.user-caret') : null;
     if (iconEl) iconEl.textContent = acc.icon;
     if (nameEl) nameEl.textContent = acc.name;
-    if (userBtn && t.primary) {
-      userBtn.style.borderColor = t.primary;
-      userBtn.style.background = t.soft;
-      userBtn.style.color = t.primaryDark || t.primary;
+    if (caretEl) caretEl.textContent = isLocked ? '🔒' : '▾';
+    if (userBtn) {
+      if (t.primary) {
+        userBtn.style.borderColor = t.primary;
+        userBtn.style.background = t.soft;
+        userBtn.style.color = t.primaryDark || t.primary;
+      }
+      userBtn.setAttribute('data-device-locked', isLocked ? '1' : '0');
+      userBtn.setAttribute('title', isLocked
+        ? `已鎖定這台裝置給 ${acc.name}（點擊查看或解除鎖定）`
+        : '切換使用人員 / 帳號管理');
     }
 
     const errCount = (appState.userData.errorBook || []).length;
@@ -273,9 +295,9 @@
     modal.className = 'modal-backdrop';
 
     const renderAccountRows = (list) => list.map((acc) => {
-      const isCur = acc.id === appState.userId;
+      const isCur = !opts.firstVisit && acc.id === appState.userId;
       const t = (typeof syncMod.getAccountTheme === 'function' ? syncMod.getAccountTheme(acc.id) : acc.theme) || {};
-      const shareUrl = `${PUBLIC_BASE_URL}?user=${encodeURIComponent(acc.id)}`;
+      const shareUrl = `${PUBLIC_BASE_URL}?user=${encodeURIComponent(acc.id)}&lock=1`;
       const btnBg = isCur ? (t.primary || '#5b4bdb') : '#ffffff';
       const btnFg = isCur ? '#ffffff' : (t.primaryDark || t.primary || '#0f172a');
       const btnBd = t.primary || '#cbd5e1';
@@ -298,17 +320,30 @@
     const formalList = syncMod.ACCOUNTS.filter((a) => !a.isTest);
     const testList = syncMod.ACCOUNTS.filter((a) => a.isTest);
 
+    const curAccObj = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+    const guardObj = getGuard();
+    const isCurDeviceLocked = !!(guardObj && !curAccObj.isTest && guardObj.getDeviceLockUid(GUARD_PREFIX) === curAccObj.id);
+    const lockBoxHtml = (!opts.firstVisit && !curAccObj.isTest)
+      ? `<div class="device-lock-box">` +
+        `<span>${isCurDeviceLocked
+          ? `🔒 已鎖定這台裝置只給 <strong>${esc(curAccObj.icon + ' ' + curAccObj.name)}</strong> 使用`
+          : `🔓 這是固定裝置嗎？可鎖定給 <strong>${esc(curAccObj.icon + ' ' + curAccObj.name)}</strong> 防誤切`}</span>` +
+        `<button type="button" class="btn sm ${isCurDeviceLocked ? '' : 'primary'}" id="btn-toggle-device-lock">${isCurDeviceLocked ? '解除鎖定' : '🔒 鎖定這台裝置'}</button>` +
+        `</div>`
+      : '';
+
     modal.innerHTML =
       `<div class="modal-card">` +
       `<div style="display:flex;justify-content:space-between;align-items:center;">` +
       `<h2 style="margin:0;font-size:19px;">${opts.firstVisit ? '👋 請先點選你的動物頭像與顏色' : '👤 切換使用人員 / 專屬動物配色'}</h2>` +
       (!opts.firstVisit ? `<button type="button" class="btn sm" id="close-user-modal">✕</button>` : '') +
       `</div>` +
-      `<p style="font-size:13px;color:#475569;margin:6px 0 0;">每個動物都有專屬顏色，進到錯的顏色就知道切錯帳號囉！點「🔗 連結」可複製專屬網址。</p>` +
+      `<p style="font-size:13px;color:#475569;margin:6px 0 0;">每個動物都有專屬顏色，切換正式學員需用九宮格拼出名字！點「🔗 連結」可複製專屬鎖定網址。</p>` +
       `<div class="user-group-label">🎓 正式學員（${formalList.length} 位・保護帳號）</div>` +
       `<div class="user-option-list">${renderAccountRows(formalList)}</div>` +
       `<div class="user-group-label">🧪 測試沙盒帳號（可歸零）</div>` +
       `<div class="user-option-list">${renderAccountRows(testList)}</div>` +
+      lockBoxHtml +
       `</div>`;
 
     document.body.appendChild(modal);
@@ -321,17 +356,68 @@
 
     modal.querySelectorAll('[data-pick-uid]').forEach((b) => {
       b.onclick = () => {
-        switchUser(b.dataset.pickUid, true);
-        modal.remove();
-        toast(`已切換至 ${syncMod.getAccount(b.dataset.pickUid).name}`);
+        const targetUid = b.dataset.pickUid;
+        const targetAcc = syncMod.getAccount(targetUid);
+        const guard = getGuard();
+        if (!targetAcc) return;
+
+        const finishPick = (uid) => {
+          if (guard) {
+            const lockedUid = guard.getDeviceLockUid(GUARD_PREFIX);
+            if (lockedUid && lockedUid !== uid) guard.setDeviceLockUid(GUARD_PREFIX, null);
+            guard.markSessionConfirmed(GUARD_PREFIX, uid, Date.now());
+          }
+          switchUser(uid, true);
+          modal.remove();
+          toast(`已切換至 ${targetAcc.icon} ${targetAcc.name}`);
+        };
+
+        if (!opts.firstVisit && targetAcc.id === appState.userId) {
+          if (guard) guard.markSessionConfirmed(GUARD_PREFIX, targetAcc.id, Date.now());
+          modal.remove();
+          return;
+        }
+
+        if (targetAcc.isTest || !guard) {
+          finishPick(targetAcc.id);
+          return;
+        }
+
+        modal.style.display = 'none';
+        guard.openLetterPadModal({
+          account: targetAcc,
+          theme: getThemeObj(targetAcc.id),
+          onSuccess: () => finishPick(targetAcc.id),
+          onCancel: () => { modal.style.display = ''; }
+        });
       };
     });
+
+    const toggleLockBtn = modal.querySelector('#btn-toggle-device-lock');
+    if (toggleLockBtn) {
+      toggleLockBtn.onclick = () => {
+        const guard = getGuard();
+        const curU = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+        if (!guard || curU.isTest) return;
+        const lockedNow = guard.getDeviceLockUid(GUARD_PREFIX) === curU.id;
+        if (lockedNow) {
+          guard.setDeviceLockUid(GUARD_PREFIX, null);
+          toast(`🔓 已解除 ${curU.name} 的本機裝置鎖定`);
+        } else {
+          guard.setDeviceLockUid(GUARD_PREFIX, curU.id);
+          guard.markSessionConfirmed(GUARD_PREFIX, curU.id, Date.now());
+          toast(`🔒 已鎖定這台裝置給 ${curU.icon} ${curU.name}`);
+        }
+        refreshNav();
+        openUserModal(opts);
+      };
+    }
 
     modal.querySelectorAll('[data-copy-link]').forEach((b) => {
       b.onclick = () => {
         const url = b.dataset.copyLink;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(() => toast('已複製專屬學習連結！')).catch(() => toast(url));
+          navigator.clipboard.writeText(url).then(() => toast('已複製專屬鎖定學習連結！')).catch(() => toast(url));
         } else {
           toast(url);
         }
@@ -1111,7 +1197,12 @@
     applyFontScale();
 
     const params = new URLSearchParams(window.location.search || '');
-    const userParam = (params.get('user') || '').trim();
+    const rawUserParam = (params.get('user') || '').trim();
+    const hasLockParam = params.get('lock') === '1';
+    const normalizedUrlUid = rawUserParam ? syncMod.normalizeUserId(rawUserParam) : '';
+    const isValidUrlUser = !!(normalizedUrlUid && syncMod.ACCOUNTS.some((a) => a.id === normalizedUrlUid));
+    const guard = getGuard();
+
     let initialUid = '';
     try {
       initialUid = localStorage.getItem(KEY_ACTIVE_USER) || '';
@@ -1123,19 +1214,26 @@
     const confirmed = (() => {
       try { return localStorage.getItem(KEY_USER_CONFIRMED) === '1'; } catch (e) { return false; }
     })();
+    const hasSavedOnDevice = !!(initialUid || confirmed);
+    const savedUidNorm = initialUid ? syncMod.normalizeUserId(initialUid) : '';
 
-    if (userParam) {
-      appState.userId = syncMod.normalizeUserId(userParam);
-      try {
-        localStorage.setItem(KEY_ACTIVE_USER, appState.userId);
-        localStorage.setItem(KEY_USER_CONFIRMED, '1');
-      } catch (e) {}
-    } else if (initialUid) {
-      appState.userId = syncMod.normalizeUserId(initialUid);
-    } else if (!confirmed) {
+    // 暫定本機帳號（絕不在衝突時靜默被 URL ?user= 覆寫）
+    if (savedUidNorm && syncMod.ACCOUNTS.some((a) => a.id === savedUidNorm)) {
+      appState.userId = savedUidNorm;
+    } else if (!hasSavedOnDevice) {
       appState.userId = 'test1';
       appState.needsUserPrompt = true;
     }
+
+    const lockedUid = guard ? guard.getDeviceLockUid(GUARD_PREFIX) : '';
+    const conflictMode = guard
+      ? guard.evaluateUrlUserConflict({
+          savedUid: hasSavedOnDevice && savedUidNorm ? savedUidNorm : '',
+          urlUid: normalizedUrlUid,
+          lockedUid: lockedUid,
+          isValidUser: isValidUrlUser
+        })
+      : (isValidUrlUser ? (hasSavedOnDevice ? 'conflict' : 'first_bind') : 'none');
 
     // 相容搬遷舊 hugo_bro 本機資料至 Lan
     if (appState.userId === 'Lan') {
@@ -1172,7 +1270,26 @@
       renderPrintCenter();
     };
     document.getElementById('nav-export').onclick = renderExportCenter;
-    document.getElementById('nav-user').onclick = () => openUserModal();
+    document.getElementById('nav-user').onclick = () => {
+      const g = getGuard();
+      const curAcc = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+      const curLock = g ? g.getDeviceLockUid(GUARD_PREFIX) : '';
+      if (g && curLock && curLock === curAcc.id && !curAcc.isTest) {
+        g.openLockedNoticeModal({
+          account: curAcc,
+          theme: getThemeObj(curAcc.id),
+          onRemoveLock: () => {
+            g.setDeviceLockUid(GUARD_PREFIX, null);
+            refreshNav();
+            toast(`🔓 已解除 ${curAcc.name} 的本機裝置鎖定`);
+          },
+          onUnlockAndSwitch: () => openUserModal(),
+          onClose: () => {}
+        });
+        return;
+      }
+      openUserModal();
+    };
 
     document.getElementById('nav-bopomofo-toggle').onclick = () => {
       appState.bopomofoOn = !appState.bopomofoOn;
@@ -1193,24 +1310,158 @@
       }
     };
 
-    // 檢查是否由 QR Code 帶入題單
+    // 預先解析是否由 QR Code 帶入題單
     const bank = typeof MATH_BANK !== 'undefined' ? MATH_BANK : [];
+    let resolvedQr = null;
     if ((params.has('quiz_ids') || params.has('q_idx')) && root.PrintQRCore) {
-      const resolved = root.PrintQRCore.resolveOrderedItemsFromParams(window.location.search, bank);
-      if (resolved && Array.isArray(resolved.items) && resolved.items.length > 0) {
-        openArena({
-          fixedIds: resolved.items.map((q) => q.id),
-          mode: resolved.modeParam || 'qr_sheet',
-          autoStart: true
-        });
-        if (appState.needsUserPrompt) openUserModal({ firstVisit: true });
-        return;
+      const candidate = root.PrintQRCore.resolveOrderedItemsFromParams(window.location.search, bank);
+      if (candidate && Array.isArray(candidate.items) && candidate.items.length > 0) {
+        resolvedQr = candidate;
       }
     }
 
-    renderHome();
+    const launchQrIfAny = () => {
+      if (resolvedQr) {
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+        openArena({
+          fixedIds: resolvedQr.items.map((q) => q.id),
+          mode: resolvedQr.modeParam || 'qr_sheet',
+          autoStart: true
+        });
+        return true;
+      }
+      return false;
+    };
+
+    const clearUrlClean = () => {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    };
+
+    // 處理 ?user= 衝突或首次綁定
+    if (conflictMode === 'conflict' && isValidUrlUser && guard) {
+      const curAcc = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+      const urlAcc = syncMod.getAccount(normalizedUrlUid);
+      renderHome();
+      guard.openUrlConflictModal({
+        currentAccount: curAcc,
+        urlAccount: urlAcc,
+        currentTheme: getThemeObj(curAcc.id),
+        urlTheme: getThemeObj(urlAcc.id),
+        isLocked: !!(lockedUid && lockedUid === curAcc.id),
+        hasQuizItems: !!resolvedQr,
+        onKeepCurrent: () => {
+          guard.markSessionConfirmed(GUARD_PREFIX, curAcc.id, Date.now());
+          clearUrlClean();
+          launchQrIfAny();
+        },
+        onSwitchToUrl: () => {
+          const proceedSwitch = () => {
+            if (hasLockParam && !urlAcc.isTest) {
+              guard.setDeviceLockUid(GUARD_PREFIX, urlAcc.id);
+            } else if (lockedUid && lockedUid !== urlAcc.id) {
+              guard.setDeviceLockUid(GUARD_PREFIX, null);
+            }
+            guard.markSessionConfirmed(GUARD_PREFIX, urlAcc.id, Date.now());
+            clearUrlClean();
+            switchUser(urlAcc.id, true);
+            if (!launchQrIfAny()) toast(`已切換至 ${urlAcc.icon} ${urlAcc.name}`);
+          };
+          if (urlAcc.isTest) {
+            proceedSwitch();
+          } else {
+            guard.openLetterPadModal({
+              account: urlAcc,
+              theme: getThemeObj(urlAcc.id),
+              onSuccess: proceedSwitch,
+              onCancel: () => {
+                clearUrlClean();
+                launchQrIfAny();
+              }
+            });
+          }
+        }
+      });
+      return;
+    }
+
+    if (conflictMode === 'first_bind' && isValidUrlUser) {
+      const urlAcc = syncMod.getAccount(normalizedUrlUid);
+      renderHome();
+      if (guard && !urlAcc.isTest) {
+        guard.openLetterPadModal({
+          account: urlAcc,
+          theme: getThemeObj(urlAcc.id),
+          title: `${urlAcc.icon} 歡迎！請先拼出 ${urlAcc.name} 確認身分`,
+          subtitle: hasLockParam
+            ? '確認後會幫你記住並鎖定這台裝置喔！'
+            : '確認一次後，這台裝置就會記住你的帳號喔！',
+          onSuccess: () => {
+            if (hasLockParam) guard.setDeviceLockUid(GUARD_PREFIX, urlAcc.id);
+            guard.markSessionConfirmed(GUARD_PREFIX, urlAcc.id, Date.now());
+            clearUrlClean();
+            switchUser(urlAcc.id, true);
+            if (!launchQrIfAny()) {
+              toast(hasLockParam ? `🔒 已綁定並鎖定為 ${urlAcc.icon} ${urlAcc.name}` : `已切換至 ${urlAcc.icon} ${urlAcc.name}`);
+            }
+          },
+          onCancel: () => {
+            clearUrlClean();
+            openUserModal({ firstVisit: true });
+          }
+        });
+        return;
+      }
+      if (guard) guard.markSessionConfirmed(GUARD_PREFIX, urlAcc.id, Date.now());
+      switchUser(urlAcc.id, true);
+      if (launchQrIfAny()) return;
+      return;
+    }
+
+    if (isValidUrlUser && normalizedUrlUid === appState.userId && guard) {
+      const curAcc = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+      if (hasLockParam && !curAcc.isTest) {
+        guard.setDeviceLockUid(GUARD_PREFIX, curAcc.id);
+        refreshNav();
+      }
+      guard.markSessionConfirmed(GUARD_PREFIX, curAcc.id, Date.now());
+    }
+
+    const launchedQr = launchQrIfAny();
+    if (!launchedQr) renderHome();
+
     if (appState.needsUserPrompt) {
       openUserModal({ firstVisit: true });
+      return;
+    }
+
+    // 進站全螢幕動物主題迎賓確認卡（新分頁 / 跨日 / 閒置 > 4h）
+    const curAcc = syncMod.getAccount(appState.userId) || syncMod.ACCOUNTS[0];
+    if (guard && !curAcc.isTest) {
+      const meta = guard.getLastConfirmedMeta(GUARD_PREFIX);
+      const shouldConfirm = guard.shouldPromptIdentityConfirm({
+        uid: curAcc.id,
+        isTest: curAcc.isTest,
+        lockedUid: guard.getDeviceLockUid(GUARD_PREFIX),
+        sessionConfirmedUid: guard.getSessionConfirmedUid(GUARD_PREFIX),
+        lastConfirmedAt: meta.uid === curAcc.id ? meta.confirmedAt : 0,
+        nowMs: Date.now()
+      });
+      if (shouldConfirm) {
+        guard.openIdentityConfirmModal({
+          account: curAcc,
+          theme: getThemeObj(curAcc.id),
+          onConfirm: () => {
+            guard.markSessionConfirmed(GUARD_PREFIX, curAcc.id, Date.now());
+          },
+          onSwitch: () => {
+            openUserModal();
+          }
+        });
+      }
     }
   }
 

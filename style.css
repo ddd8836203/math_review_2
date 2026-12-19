@@ -1215,6 +1215,16 @@ body.print-hide-zhuyin .paper .zy-rt {
   .hero {
     padding: 13px 12px;
   }
+  #nav-user-icon, #nav-user-name {
+    display: inline-block;
+  }
+  #nav-user-name {
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
   .hero-stat-row {
     padding: 7px 11px;
   }
@@ -1234,6 +1244,31 @@ body.print-hide-zhuyin .paper .zy-rt {
   .print-opts {
     grid-template-columns: 1fr;
   }
+}
+
+.user-switch-btn[data-device-locked="1"] {
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+}
+.user-switch-btn[data-device-locked="1"] .user-caret {
+  opacity: 1;
+  font-size: 12px;
+}
+.device-lock-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--primary-soft, #f1f5f9);
+  border: 1.5px solid var(--theme-border, #cbd5e1);
+  font-size: 13px;
+  color: #334155;
+}
+.device-lock-box strong {
+  color: var(--primary-dark, #0f172a);
 }
 
 @media print {
