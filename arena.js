@@ -6,6 +6,8 @@
 (function (root) {
   'use strict';
 
+  const BOARD_SORT_KEY = 'g2_math_board_sort';
+
   function esc(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -83,9 +85,22 @@
       handdrawOpen: {},  // key -> true
       blindRevealed: {}, // key -> true
       drawerOpen: true,
+      sortMode: root.BoardSortCore ? root.BoardSortCore.loadMode(BOARD_SORT_KEY, 'id') : 'id',
       startedAt: Date.now(),
       finished: false
     };
+
+    function getBoardSortOpts() {
+      const countsOk = (ctx.userData && ctx.userData.correctCounts) || {};
+      const countsErr = (ctx.userData && ctx.userData.errorCounts) || {};
+      return {
+        getId: (q) => q.id,
+        getStats: (q) => ({
+          ok: countsOk[q.id] || 0,
+          err: countsErr[q.id] || 0
+        })
+      };
+    }
 
     function getFilteredPool() {
       if (state.fixedIds && state.fixedIds.length > 0) {
@@ -121,14 +136,21 @@
         ctx.toast('目前篩選範圍沒有題目，請放寬條件試試看！');
         return;
       }
+      let sessionList;
       if (state.fixedIds && state.fixedIds.length > 0) {
-        state.quizList = pool;
+        sessionList = pool;
       } else {
         const ordered = state.unitId === 'EXAM_FINAL' && state.schoolId !== 'ALL'
           ? pool.slice()
           : shuffleArray(pool);
         const take = state.sliceCount === 'ALL' ? ordered.length : Math.min(Number(state.sliceCount) || defaultCount, ordered.length);
-        state.quizList = ordered.slice(0, take);
+        sessionList = ordered.slice(0, take);
+      }
+      if (root.BoardSortCore) {
+        const withOrig = root.BoardSortCore.attachOrigNo(sessionList, { force: true });
+        state.quizList = root.BoardSortCore.sortItems(withOrig, state.sortMode, getBoardSortOpts());
+      } else {
+        state.quizList = sessionList;
       }
       state.cursor = 0;
       state.answers = {};
@@ -327,16 +349,24 @@
       const btns = state.quizList.map((q, idx) => {
         const okC = countsOk[q.id] || 0;
         const errC = countsErr[q.id] || 0;
+        const origNo = q._origNo || (idx + 1);
         const hCls = heatClass(okC, errC);
         const curCls = idx === state.cursor ? 'current' : '';
         return (
-          `<button type="button" class="drawer-q-btn ${hCls} ${curCls}" data-jump-idx="${idx}" title="第 ${idx + 1} 題（對 ${okC} / 錯 ${errC}）">` +
+          `<button type="button" class="drawer-q-btn ${hCls} ${curCls}" data-jump-idx="${idx}" title="第 ${origNo} 題（對 ${okC} / 錯 ${errC}）">` +
           (okC > 0 ? `<span class="dq-ok">${okC}</span>` : '') +
           (errC > 0 ? `<span class="dq-err">${errC}</span>` : '') +
-          `<span class="dq-num">${idx + 1}</span>` +
+          `<span class="dq-num">${origNo}</span>` +
           `</button>`
         );
       }).join('');
+
+      const toolbarHtml = root.BoardSortCore
+        ? root.BoardSortCore.renderToolbarHtml(state.sortMode, {
+            variant: 'kids',
+            annotate: typeof ctx.annotate === 'function' ? ctx.annotate : (typeof annotate === 'function' ? annotate : null)
+          })
+        : '';
 
       return (
         `<div class="drawer-panel">` +
@@ -344,6 +374,7 @@
         `<span><strong>題號盤</strong>（左上綠＝累計對次 ｜ 右上紅＝累計錯次）</span>` +
         `<span>🟥 弱點</span><span>🟨 持平</span><span>🟩 熟練</span>` +
         `</div>` +
+        toolbarHtml +
         `<div class="drawer-grid">${btns}</div>` +
         `</div>`
       );
@@ -624,6 +655,27 @@
           render();
         };
       });
+
+      if (root.BoardSortCore) {
+        const drawerPanel = containerEl.querySelector('.drawer-panel');
+        if (drawerPanel) {
+          root.BoardSortCore.bindToolbar(drawerPanel, (mode) => {
+            if (root.G2TTS) root.G2TTS.stop();
+            const curQ = state.quizList[state.cursor];
+            const curId = curQ ? curQ.id : null;
+            state.sortMode = mode;
+            root.BoardSortCore.saveMode(BOARD_SORT_KEY, mode);
+            const res = root.BoardSortCore.reorderAndTrack(state.quizList, mode, curId, getBoardSortOpts());
+            state.quizList = res.list;
+            state.cursor = res.newIndex;
+            state.drawerOpen = true;
+            render();
+            const msg = root.BoardSortCore.getModeToast(mode, { variant: 'kids' });
+            if (typeof ctx.showToast === 'function') ctx.showToast(msg);
+            else if (typeof ctx.toast === 'function') ctx.toast(msg);
+          });
+        }
+      }
 
       containerEl.querySelectorAll('[data-tts-key]').forEach((b) => {
         b.onclick = () => {
