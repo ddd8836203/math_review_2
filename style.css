@@ -728,6 +728,16 @@ html[data-is-test-user="1"] .topbar {
   color: var(--muted);
   margin-bottom: 10px;
 }
+.bsc-locked-note {
+  margin: 0 0 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 800;
+}
 .drawer-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1100,6 +1110,25 @@ html[data-is-test-user="1"] .topbar {
   height: 66px;
 }
 
+.print-section {
+  margin-bottom: 4mm;
+}
+.print-section-head {
+  font-size: 13pt;
+  font-weight: 900;
+  color: #0f172a;
+  margin: 4mm 0 2mm;
+  padding-bottom: 1.5mm;
+  border-bottom: 1.5pt solid #334155;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.print-section-head small {
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: #475569;
+  margin-left: 4px;
+}
 .print-q-block {
   border-bottom: 1px dashed #cbd5e1;
   padding: 10px 0 12px;
@@ -1107,7 +1136,7 @@ html[data-is-test-user="1"] .topbar {
   break-inside: avoid;
 }
 .print-q-stem {
-  font-size: 15px;
+  font-size: 13.5pt;
   line-height: 2.05;
   font-weight: 700;
 }
@@ -1124,8 +1153,17 @@ body.print-hide-zhuyin .paper .zy-rt {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 14px;
   margin-top: 6px;
-  font-size: 14px;
+  font-size: 12.5pt;
   line-height: 1.9;
+}
+.print-opts.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.print-opts.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.print-opts.cols-1 {
+  grid-template-columns: 1fr;
 }
 .print-work-guide {
   margin-top: 8px;
@@ -1208,7 +1246,7 @@ body.print-hide-zhuyin .paper .zy-rt {
   }
 }
 
-@media (max-width: 480px) {
+@media screen and (max-width: 480px) {
   .app {
     padding: 12px 10px 48px;
   }
@@ -1271,6 +1309,8 @@ body.print-hide-zhuyin .paper .zy-rt {
   color: var(--primary-dark, #0f172a);
 }
 
+@page { size: A4 portrait; margin: 9mm 10mm; }
+
 @media print {
   :root, html, body {
     --bg: #ffffff !important;
@@ -1284,7 +1324,8 @@ body.print-hide-zhuyin .paper .zy-rt {
   .no-print,
   .topbar,
   .bg-blobs,
-  .toast {
+  .toast,
+  .bsc-locked-note {
     display: none !important;
   }
   .app {

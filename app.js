@@ -788,7 +788,7 @@
   /* --------------------------------------------------------------------------
      A4 雙軌出卷與 15 校原卷直印 (Print Center + PrintQRCore v1.0.0)
      -------------------------------------------------------------------------- */
-  function renderPrintStudentQuestion(q, idx) {
+  function renderPrintStudentQuestion(q, qNo) {
     const stem = root.PrintQRCore ? root.PrintQRCore.stripLeadingQuestionNumber(q.question || '') : (q.question || '');
     const visualHtml =
       (q.stemVisual && root.KidsMathG2 ? `<div class="q-visual-box">${root.KidsMathG2.renderStepBlock(q.stemVisual, annotate)}</div>` : '') +
@@ -797,17 +797,23 @@
 
     if (q.questionType === 'group') {
       const subsHtml = (q.subQuestions || []).map((sub) => {
+        const sCols = (sub.choiceStyle !== 'handdraw' && Array.isArray(sub.options) && root.PrintQRCore && typeof root.PrintQRCore.computeOptionColumns === 'function')
+          ? root.PrintQRCore.computeOptionColumns(sub.options, { compact: false })
+          : 2;
         const sOpts = (sub.choiceStyle !== 'handdraw' && Array.isArray(sub.options))
-          ? `<div class="print-opts">${sub.options.map((o, i) => `<div>(${['A', 'B', 'C', 'D'][i] || i + 1}) ${annotate(o)}</div>`).join('')}</div>`
+          ? `<div class="print-opts cols-${sCols}">${sub.options.map((o, i) => `<div>(${['A', 'B', 'C', 'D'][i] || i + 1}) ${annotate(o)}</div>`).join('')}</div>`
           : `<div class="print-work-guide">✏️ 請畫圖或寫出答案：<div class="print-grid-5mm"></div></div>`;
         return `<div style="margin-top:8px;"><b>${esc(sub.label || '')}</b> ${annotate(sub.question || '')}${sOpts}</div>`;
       }).join('');
-      return `<div class="print-q-block"><div class="print-q-stem">${idx + 1}. ${annotate(stem)}</div>${visualHtml}${subsHtml}</div>`;
+      return `<div class="print-q-block" data-print-qno="${qNo}"><div class="print-q-stem">${qNo}. ${annotate(stem)}</div>${visualHtml}${subsHtml}</div>`;
     }
 
     const letters = ['A', 'B', 'C', 'D'];
+    const optCols = (q.choiceStyle !== 'handdraw' && Array.isArray(q.options) && root.PrintQRCore && typeof root.PrintQRCore.computeOptionColumns === 'function')
+      ? root.PrintQRCore.computeOptionColumns(q.options, { compact: false })
+      : 2;
     const optsHtml = (q.choiceStyle !== 'handdraw' && Array.isArray(q.options))
-      ? `<div class="print-opts">${q.options.map((o, i) => `<div>(${letters[i] || i + 1}) ${annotate(o)}</div>`).join('')}</div>`
+      ? `<div class="print-opts cols-${optCols}">${q.options.map((o, i) => `<div>(${letters[i] || i + 1}) ${annotate(o)}</div>`).join('')}</div>`
       : '';
 
     const needsWorkGuide = q.unitId === 'U6' || q.targetUnitId === 'U6' || q.choiceStyle === 'handdraw' || (q.question || '').length >= 22;
@@ -815,21 +821,21 @@
       ? `<div class="print-work-guide">先算：＿＿＿＿＿＿＿＿＿＿　再算：＿＿＿＿＿＿＿＿＿＿　答：＿＿＿＿＿<div class="print-grid-5mm"></div></div>`
       : '';
 
-    return `<div class="print-q-block"><div class="print-q-stem">${idx + 1}. ${annotate(stem)}</div>${visualHtml}${optsHtml}${workHtml}</div>`;
+    return `<div class="print-q-block" data-print-qno="${qNo}"><div class="print-q-stem">${qNo}. ${annotate(stem)}</div>${visualHtml}${optsHtml}${workHtml}</div>`;
   }
 
-  function renderPrintAnswerQuestion(q, idx) {
+  function renderPrintAnswerQuestion(q, qNo) {
     const stem = root.PrintQRCore ? root.PrintQRCore.stripLeadingQuestionNumber(q.question || '') : (q.question || '');
     if (q.questionType === 'group') {
       const subs = (q.subQuestions || []).map((sub) => {
         const merged = Object.assign({}, q, sub);
         return `<div style="margin-top:8px;"><b>${esc(sub.label || '')}</b> ${annotate(sub.question || '')}${root.KidsMathG2.renderFriendlyExplanation(merged, null, { annotateFn: annotate })}</div>`;
       }).join('');
-      return `<div class="print-q-block"><div class="print-q-stem">${idx + 1}. ${annotate(stem)}</div>${subs}</div>`;
+      return `<div class="print-q-block" data-print-qno="${qNo}"><div class="print-q-stem">${qNo}. ${annotate(stem)}</div>${subs}</div>`;
     }
     return (
-      `<div class="print-q-block">` +
-      `<div class="print-q-stem">${idx + 1}. ${annotate(stem)}</div>` +
+      `<div class="print-q-block" data-print-qno="${qNo}">` +
+      `<div class="print-q-stem">${qNo}. ${annotate(stem)}</div>` +
       root.KidsMathG2.renderFriendlyExplanation(q, null, { annotateFn: annotate }) +
       `</div>`
     );
@@ -856,7 +862,7 @@
     }
     styleEl.textContent = orientation === 'landscape'
       ? '@page { size: A4 landscape; margin: 6mm; }'
-      : '@page { size: A4 portrait; margin: 10mm; }';
+      : '@page { size: A4 portrait; margin: 9mm 10mm; }';
   }
 
   function renderPrintCenter() {
@@ -918,6 +924,21 @@
     const idMap = new Map(bank.map((q) => [q.id, q]));
     const selectedQuestions = (ps.selectedIds || []).map((id) => idMap.get(id)).filter(Boolean);
 
+    const PRINT_SECTION_DEFS = [
+      { id: 'mcq', title: '選擇題', match: (q) => !(q.isGroup || q.questionType === 'group') && Array.isArray(q.options) && q.options.length > 0 },
+      { id: 'calc', title: '計算與應用題', match: (q) => !(q.isGroup || q.questionType === 'group') && !(Array.isArray(q.options) && q.options.length > 0) },
+      { id: 'group', title: '綜合題組', match: (q) => !!(q.isGroup || q.questionType === 'group') }
+    ];
+    const groupedPrint = (ps.docMode !== 'raw_exam' && root.PrintQRCore && typeof root.PrintQRCore.groupAndOrderForPrint === 'function')
+      ? root.PrintQRCore.groupAndOrderForPrint(selectedQuestions, PRINT_SECTION_DEFS)
+      : {
+          ordered: selectedQuestions,
+          sections: selectedQuestions.length > 0
+            ? [{ id: 'all', title: '練習題目', chineseNo: '一', items: selectedQuestions.map((item, i) => ({ item, qNo: i + 1 })), startNo: 1, endNo: selectedQuestions.length, count: selectedQuestions.length }]
+            : []
+        };
+    const orderedQuestions = groupedPrint.ordered;
+
     const qrUrl = root.PrintQRCore
       ? root.PrintQRCore.buildPrintQrUrl({
           defaultPublicUrl: PUBLIC_BASE_URL,
@@ -925,7 +946,7 @@
           mode: ps.unitId === 'ERROR_BOOK' ? 'error_book' : 'qr_sheet',
           subj: 'g2_math',
           unit: ps.unitId,
-          selected: selectedQuestions,
+          selected: orderedQuestions,
           bank: bank,
           fallbackParams: { unit: ps.unitId }
         })
@@ -958,16 +979,26 @@
       if (activeTrackLabels.length > 0) filterSubtitleParts.push(`題型：${activeTrackLabels.join('＋')}`);
       if (activeBandLabels.length > 0) filterSubtitleParts.push(`難度：${activeBandLabels.join('＋')}`);
       const filterSubtitle = filterSubtitleParts.length > 0 ? ` ｜ ${filterSubtitleParts.join(' ｜ ')}` : '';
-      const bodyRows = selectedQuestions.length === 0
+      const bodyRows = orderedQuestions.length === 0
         ? `<p style="padding:24px;text-align:center;color:#64748b;">此篩選條件目前沒有題目，請調整範圍或點擊「重新抽題」。</p>`
-        : selectedQuestions.map((q, idx) => isStudent ? renderPrintStudentQuestion(q, idx) : renderPrintAnswerQuestion(q, idx)).join('');
+        : groupedPrint.sections.map((sec) => {
+            const secBody = sec.items.map(({ item, qNo }) => (
+              isStudent ? renderPrintStudentQuestion(item, qNo) : renderPrintAnswerQuestion(item, qNo)
+            )).join('');
+            return (
+              `<section class="print-section print-section-${esc(sec.id)}">` +
+              `<h3 class="print-section-head">${esc(sec.chineseNo)}、${esc(sec.title)} <small>（第 ${sec.startNo}${sec.endNo > sec.startNo ? `～${sec.endNo}` : ''} 題，共 ${sec.count} 題）</small></h3>` +
+              `<div class="print-section-body">${secBody}</div>` +
+              `</section>`
+            );
+          }).join('');
 
       previewHtml =
         `<div class="paper">` +
         `<div class="paper-header">` +
         `<div>` +
         `<h2 style="margin:0 0 4px;font-size:18px;">翰林二上數學練習卷（${isStudent ? '學生空白卷' : '家長圖解詳解卷'}）</h2>` +
-        `<div style="font-size:13px;color:#334155;">學員：<strong>${esc(acc.name)}</strong> ｜ 範圍：${esc(ps.unitId)}${esc(filterSubtitle)} ｜ 共 ${selectedQuestions.length} 題 ｜ 日期：＿＿＿＿月＿＿＿＿日</div>` +
+        `<div style="font-size:13px;color:#334155;">學員：<strong>${esc(acc.name)}</strong> ｜ 範圍：${esc(ps.unitId)}${esc(filterSubtitle)} ｜ 共 ${orderedQuestions.length} 題 ｜ 日期：＿＿＿＿月＿＿＿＿日</div>` +
         `</div>` +
         `<div class="paper-qr-box">${qrSvg}<div>手機掃碼對答案</div></div>` +
         `</div>` +

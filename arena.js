@@ -146,9 +146,12 @@
         const take = state.sliceCount === 'ALL' ? ordered.length : Math.min(Number(state.sliceCount) || defaultCount, ordered.length);
         sessionList = ordered.slice(0, take);
       }
+      const isQrLocked = !!(state.fixedIds && state.fixedIds.length > 0);
       if (root.BoardSortCore) {
         const withOrig = root.BoardSortCore.attachOrigNo(sessionList, { force: true });
-        state.quizList = root.BoardSortCore.sortItems(withOrig, state.sortMode, getBoardSortOpts());
+        state.quizList = isQrLocked
+          ? withOrig
+          : root.BoardSortCore.sortItems(withOrig, state.sortMode, getBoardSortOpts());
       } else {
         state.quizList = sessionList;
       }
@@ -361,12 +364,15 @@
         );
       }).join('');
 
-      const toolbarHtml = root.BoardSortCore
-        ? root.BoardSortCore.renderToolbarHtml(state.sortMode, {
-            variant: 'kids',
-            annotate: typeof ctx.annotate === 'function' ? ctx.annotate : (typeof annotate === 'function' ? annotate : null)
-          })
-        : '';
+      const isQrLocked = !!(state.fixedIds && state.fixedIds.length > 0);
+      const toolbarHtml = isQrLocked
+        ? '<div class="bsc-locked-note">📌 掃碼對答案模式：已鎖定紙本原題號順序</div>'
+        : (root.BoardSortCore
+          ? root.BoardSortCore.renderToolbarHtml(state.sortMode, {
+              variant: 'kids',
+              annotate: typeof ctx.annotate === 'function' ? ctx.annotate : (typeof annotate === 'function' ? annotate : null)
+            })
+          : '');
 
       return (
         `<div class="drawer-panel">` +
@@ -656,7 +662,8 @@
         };
       });
 
-      if (root.BoardSortCore) {
+      const isQrLocked = !!(state.fixedIds && state.fixedIds.length > 0);
+      if (root.BoardSortCore && !isQrLocked) {
         const drawerPanel = containerEl.querySelector('.drawer-panel');
         if (drawerPanel) {
           root.BoardSortCore.bindToolbar(drawerPanel, (mode) => {
